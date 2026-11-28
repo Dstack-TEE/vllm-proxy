@@ -1,7 +1,9 @@
 import json
+import os
 import sys
 import types
 import unittest
+from unittest import mock
 from importlib.machinery import SourceFileLoader
 from importlib.util import module_from_spec, spec_from_loader
 from pathlib import Path
@@ -136,6 +138,21 @@ class TestQuote(unittest.TestCase):
         # Verify signing_algo and vm_config fields
         self.assertEqual(result["signing_algo"], self.quote.ED25519)
         self.assertIn("vm_config", result)
+
+    def test_cpu_only_report_has_no_gpu_evidence(self):
+        self.quote.CPU_ONLY = True
+        self.mock_cc_admin.collect_gpu_evidence_remote = lambda *a, **k: self.fail("GPU evidence collected")
+        result = self.quote.generate_attestation(self.quote.ed25519_context, "aa" * 32)
+
+        self.assertNotIn("nvidia_payload", result)
+        self.assertEqual(result["request_nonce"], "aa" * 32)
+
+    def test_cpu_only_and_no_hw_mode_are_exclusive(self):
+        loader = SourceFileLoader("app.quote.quote_conflict", self.quote.__file__)
+        module = module_from_spec(spec_from_loader(loader.name, loader))
+        with mock.patch.dict(os.environ, {"CPU_ONLY": "1", "GPU_NO_HW_MODE": "1"}):
+            with self.assertRaisesRegex(RuntimeError, "CPU_ONLY and GPU_NO_HW_MODE"):
+                loader.exec_module(module)
 
     def test_build_report_data_layout(self):
         identifier = b"\x01" * 16
