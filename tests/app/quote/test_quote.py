@@ -137,6 +137,14 @@ class TestQuote(unittest.TestCase):
         self.assertEqual(result["signing_algo"], self.quote.ED25519)
         self.assertIn("vm_config", result)
 
+    def test_cpu_only_report_has_no_gpu_evidence(self):
+        self.quote.CPU_ONLY = True
+        self.mock_cc_admin.collect_gpu_evidence_remote = lambda *a, **k: self.fail("GPU evidence collected")
+        result = self.quote.generate_attestation(self.quote.ed25519_context, "aa" * 32)
+
+        self.assertNotIn("nvidia_payload", result)
+        self.assertEqual(result["request_nonce"], "aa" * 32)
+
     def test_build_report_data_layout(self):
         identifier = b"\x01" * 16
         nonce = b"\x02" * 32

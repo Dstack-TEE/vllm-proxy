@@ -19,6 +19,9 @@ ED25519 = "ed25519"
 ECDSA = "ecdsa"
 GPU_ARCH = "HOPPER"
 NO_GPU_MODE = os.getenv("GPU_NO_HW_MODE", "0").lower() in {"1", "true", "yes"}
+# A CVM without GPUs has nothing to attest: its report omits `nvidia_payload`
+# instead of carrying canned evidence.
+CPU_ONLY = os.getenv("CPU_ONLY", "0").lower() in {"1", "true", "yes"}
 
 
 @dataclass
@@ -164,12 +167,6 @@ def generate_attestation(
     client = DstackClient()
     quote_result = client.get_quote(report_data)
 
-    # Use request_nonce directly for GPU attestation
-    gpu_evidence = _collect_gpu_evidence(request_nonce_hex, NO_GPU_MODE)
-    if not gpu_evidence:
-        raise Exception("No GPU evidence found")
-    nvidia_payload = _build_nvidia_payload(request_nonce_hex, gpu_evidence)
-
     info = client.info().model_dump()
 
     attestation = dict(
@@ -177,12 +174,17 @@ def generate_attestation(
         signing_algo=context.method,
         request_nonce=request_nonce_hex,
         intel_quote=quote_result.quote,
-        nvidia_payload=nvidia_payload,
         info=info,
         quote=quote_result.quote,
         event_log=quote_result.event_log,
         vm_config=quote_result.vm_config,
     )
+    if not CPU_ONLY:
+        # Use request_nonce directly for GPU attestation
+        gpu_evidence = _collect_gpu_evidence(request_nonce_hex, NO_GPU_MODE)
+        if not gpu_evidence:
+            raise Exception("No GPU evidence found")
+        attestation["nvidia_payload"] = _build_nvidia_payload(request_nonce_hex, gpu_evidence)
     if cert_fingerprint is not None:
         attestation["tls_cert_fingerprint"] = cert_fingerprint.hex()
     return attestation
