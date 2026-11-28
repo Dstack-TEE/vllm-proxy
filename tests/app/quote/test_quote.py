@@ -1,7 +1,9 @@
 import json
+import os
 import sys
 import types
 import unittest
+from unittest import mock
 from importlib.machinery import SourceFileLoader
 from importlib.util import module_from_spec, spec_from_loader
 from pathlib import Path
@@ -144,6 +146,13 @@ class TestQuote(unittest.TestCase):
 
         self.assertNotIn("nvidia_payload", result)
         self.assertEqual(result["request_nonce"], "aa" * 32)
+
+    def test_cpu_only_and_no_hw_mode_are_exclusive(self):
+        loader = SourceFileLoader("app.quote.quote_conflict", self.quote.__file__)
+        module = module_from_spec(spec_from_loader(loader.name, loader))
+        with mock.patch.dict(os.environ, {"CPU_ONLY": "1", "GPU_NO_HW_MODE": "1"}):
+            with self.assertRaisesRegex(RuntimeError, "CPU_ONLY and GPU_NO_HW_MODE"):
+                loader.exec_module(module)
 
     def test_build_report_data_layout(self):
         identifier = b"\x01" * 16

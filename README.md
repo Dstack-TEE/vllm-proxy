@@ -33,6 +33,10 @@ cd docker
 docker compose up -d
 ```
 
+On a CVM without GPUs, set `CPU_ONLY=1`: the attestation report then omits
+`nvidia_payload`. `GPU_NO_HW_MODE=1` returns NVIDIA's canned test evidence and
+is for tests only. Setting both is an error.
+
 ## Tests
 
 ### Quick Start

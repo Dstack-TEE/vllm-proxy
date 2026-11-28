@@ -22,6 +22,8 @@ NO_GPU_MODE = os.getenv("GPU_NO_HW_MODE", "0").lower() in {"1", "true", "yes"}
 # A CVM without GPUs has nothing to attest: its report omits `nvidia_payload`
 # instead of carrying canned evidence.
 CPU_ONLY = os.getenv("CPU_ONLY", "0").lower() in {"1", "true", "yes"}
+if CPU_ONLY and NO_GPU_MODE:
+    raise RuntimeError("CPU_ONLY and GPU_NO_HW_MODE cannot both be set")
 
 
 @dataclass
